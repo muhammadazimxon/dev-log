@@ -17,8 +17,21 @@ jobs:
       - name: Random delay
         run: sleep $(( RANDOM % 1800 ))
 
-      - name: Write daily log entry
+      - name: Decide commit count
+        id: plan
         run: |
+          if (( RANDOM % 100 < 15 )); then n=0; else
+            weights=(1 1 1 2 2 2 3 3 4 5 6 8)
+            n=${weights[$RANDOM % ${#weights[@]}]}
+          fi
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          echo "Commits today: $n"
+
+      - name: Write log entries and commit
+        if: steps.plan.outputs.count != '0'
+        run: |
+          git config user.name  "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
           tips=(
             "Kotlin: prefer 'val' over 'var' — immutability by default"
             "Kotlin: use 'sealed interface' for exhaustive 'when' expressions"
@@ -37,16 +50,15 @@ jobs:
             "SOLID: one reason to change per class"
             "Clean Architecture: dependencies point inward"
           )
-          tip="${tips[$RANDOM % ${#tips[@]}]}"
           mkdir -p daily
           file="daily/$(date -u +%Y-%m).md"
           [ -f "$file" ] || echo "# Dev log — $(date -u +'%B %Y')" > "$file"
-          echo "- **$(date -u +%Y-%m-%d)** — $tip" >> "$file"
 
-      - name: Commit and push
-        run: |
-          git config user.name  "${{ github.repository_owner }}"
-          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
-          git add daily
-          git commit -m "docs: daily dev log $(date -u +%Y-%m-%d)"
+          for i in $(seq 1 ${{ steps.plan.outputs.count }}); do
+            tip="${tips[$RANDOM % ${#tips[@]}]}"
+            echo "- **$(date -u +%Y-%m-%d)** — $tip" >> "$file"
+            git add daily
+            git commit -q -m "docs: dev log — $(echo "$tip" | cut -d: -f1)"
+            sleep $(( RANDOM % 60 + 5 ))
+          done
           git push
