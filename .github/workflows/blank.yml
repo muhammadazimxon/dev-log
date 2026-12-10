@@ -1,0 +1,54 @@
+name: Daily Commit
+
+on:
+  schedule:
+    - cron: "17 4 * * *"   # 09:17 Tashkent time (UTC+5)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # WHY: a random delay so commits don't land at the exact same minute every day
+      - name: Random delay
+        run: sleep $(( RANDOM % 1800 ))
+
+      - name: Write daily log entry
+        run: |
+          tips=(
+            "Kotlin: prefer 'val' over 'var' — immutability by default"
+            "Kotlin: use 'sealed interface' for exhaustive 'when' expressions"
+            "Kotlin: 'expect/actual' keeps platform code out of commonMain"
+            "Kotlin: Flow is cold, StateFlow is hot — pick deliberately"
+            "Kotlin: 'inline' + 'reified' lets you read generic types at runtime"
+            "Kotlin: structured concurrency — never use GlobalScope"
+            "KMP: share business logic, keep UI native where it matters"
+            "KMP: Ktor + kotlinx.serialization work on every target"
+            "ASP.NET: use 'IOptions<T>' for typed configuration"
+            "ASP.NET: register DbContext as scoped, never singleton"
+            "ASP.NET: Minimal APIs + endpoint filters = lean services"
+            "ASP.NET: always pass CancellationToken down to EF Core calls"
+            ".NET: 'record' types give value equality for free"
+            ".NET: avoid async void — except event handlers"
+            "SOLID: one reason to change per class"
+            "Clean Architecture: dependencies point inward"
+          )
+          tip="${tips[$RANDOM % ${#tips[@]}]}"
+          mkdir -p daily
+          file="daily/$(date -u +%Y-%m).md"
+          [ -f "$file" ] || echo "# Dev log — $(date -u +'%B %Y')" > "$file"
+          echo "- **$(date -u +%Y-%m-%d)** — $tip" >> "$file"
+
+      # WHY: the author must be YOUR email, otherwise GitHub credits the bot, not you
+      - name: Commit and push
+        run: |
+          git config user.name  "${{ github.repository_owner }}"
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git add daily
+          git commit -m "docs: daily dev log $(date -u +%Y-%m-%d)"
+          git push
